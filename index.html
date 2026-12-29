@@ -43,6 +43,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}h1
 .tile .bd{margin:0 0 4px}.tile b{font-size:15px}.tv{font-size:17px;font-weight:800}.tv.sm{font-size:13px;font-weight:600;color:var(--sub);line-height:1.35}.tile.ref{background:transparent;border-style:dashed}
 .tile.wide{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px}.tile.wide .bd{grid-row:span 2;margin:0}.tile.wide .tv{font-size:13px;font-weight:600;color:var(--sub);grid-column:2}.tile.wide .chip{grid-row:1/span 2;grid-column:3}
 .chip{font-size:13px;font-weight:800;color:var(--warn);background:#FDF1E4;border-radius:99px;padding:4px 10px}.chip.ok{color:var(--green);background:var(--soft)}.chip.mute{color:var(--sub);background:var(--bg)}
+.rap{font-size:15px;color:var(--sub);padding:0 4px 10px}.rap b{color:var(--ink);font-size:20px}
 .tip{font-size:14px;font-weight:700;color:var(--green);background:var(--soft);border-radius:14px;padding:10px 12px;margin-top:10px}
 .ed{display:grid;grid-template-columns:1fr 92px;gap:8px 10px;align-items:center}.ed input{border:2px solid var(--line);border-radius:10px;padding:8px;font:inherit;font-weight:700;color:var(--ink);background:transparent;text-align:right}
 </style>
@@ -98,7 +99,7 @@ function payer(a) {
 }
 function envoyer(a) {
   var tva = 1 + C.piTva / 100, gratuit = a <= PI_GRATUIT;
-  var l = Object.keys(C.pi).map(function (k) { var t = C.pi[k], f = gratuit || t === 0 ? 0 : t == null ? null : a * t / 100 * tva; return { k: k, v: f, txt: f == null ? 'À relever' : num(a + f) + ' F', sub: f === 0 ? 'Débité, sans frais' : f == null ? '' : 'Débité, dont ' + num(f) + ' F de frais', alt: f === 0 ? 'Débité, sans frais' : f == null ? 'au plus ' + String(PI_MAX).replace('.', ',') + ' % + TVA' : 'Débité, dont ' + num(f) + ' F de frais<br>(' + String(t).replace('.', ',') + ' % + TVA)', vide: gratuit ? 'gratuit jusqu\'à 8 000 F par jour' : '' }; });
+  var l = Object.keys(C.pi).map(function (k) { var t = C.pi[k], f = gratuit || t === 0 ? 0 : t == null ? null : a * t / 100 * tva; return { k: k, v: f, txt: f == null ? 'À relever' : num(a + f) + ' F', sub: f === 0 ? 'Débité, sans frais' : f == null ? '' : 'Débité, dont ' + num(f) + ' F de frais', alt: f === 0 ? 'sans frais' : f == null ? 'au plus ' + String(PI_MAX).replace('.', ',') + ' % + TVA' : 'dont ' + num(f) + ' F de frais', vide: gratuit ? 'gratuit jusqu\'à 8 000 F par jour' : '' }; });
   var h = '<div class="st">Virement PI-SPI</div>' + tuiles(l);
   if (!gratuit && C.pi.Djamo === 0) h += '<div class="tip">Astuce : vire d\'abord d\'EcoBank vers Djamo, c\'est gratuit aussi.</div>';
   var w = a / (1 - C.wave / 100);
@@ -112,9 +113,10 @@ function editeur() {
   Object.keys(C.pi).forEach(function (k) { h += '<label for="p-' + k + '">PI-SPI ' + k + ' (% HT)</label><input id="p-' + k + '" inputmode="decimal" placeholder="?" data-p="' + k + '" value="' + (C.pi[k] == null ? '' : String(C.pi[k]).replace('.', ',')) + '">'; });
   return h + '</div><button class="go" style="border:0;font:inherit;font-weight:800" data-a="ok">Enregistrer les taux</button>';
 }
+function rappel(a) { return '<div class="rap">' + (S.tab === 'payer' ? 'Pour payer <b>' + String(S.amt) + ' ' + (S.cur === 'EUR' ? '€' : '$') + '</b>' : 'Pour envoyer <b>' + num(a) + ' F</b>') + '</div>'; }
 function res(a) {
   if (!a) return '<p class="hint">' + (S.tab === 'payer' ? 'Tape un prix en ' + (S.cur === 'EUR' ? 'euros' : 'dollars') + ' : les trois cartes se comparent en direct.' : 'Tape un montant : chaque moyen d\'envoi s\'affiche en direct.') + '</p>';
-  return S.tab === 'payer' ? payer(a) : envoyer(a);
+  return rappel(a) + (S.tab === 'payer' ? payer(a) : envoyer(a));
 }
 function render() {
   var cs = ['XOF', 'EUR', 'USD'], ix = cs.indexOf(S.cur), lab = { XOF: 'F CFA', EUR: 'Euro', USD: 'Dollar' }, sym = { XOF: 'F', EUR: '€', USD: '$' };
