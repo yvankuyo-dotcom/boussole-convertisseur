@@ -83,10 +83,11 @@ function save() { try { localStorage.setItem('taux', JSON.stringify(C)); } catch
 // Présentation en bulles : le moins cher en grand, les autres en tuiles avec leur écart.
 function tuiles(l, ref) {
   var ok = l.filter(function (x) { return x.v != null; }).sort(function (x, y) { return x.v - y.v; }), best = ok[0];
+  if (ok.length > 1 && ok[ok.length - 1].v - best.v < 1) return '<div class="tip" style="margin:0 0 10px">Même coût partout' + (best.vide ? ' : ' + best.vide : '') + '</div><div class="grid" style="margin:0">' + l.map(function (x) { return '<div class="tile">' + badge(x.k) + '<b>' + x.k + '</b><span class="tv">' + x.txt + '</span>' + (x.alt ? '<span class="tv sm">' + x.alt + '</span>' : '') + '<span class="chip ok">Pareil</span></div>'; }).join('') + '</div>';
   var h = '<div class="hero2">' + badge(best.k) + '<div class="hn"><small>Le moins cher</small><b>' + best.k + '</b>' + (best.sub ? '<span>' + best.sub + '</span>' : '') + '</div><div class="hv">' + best.txt + '</div></div><div class="grid">';
   h += ok.slice(1).concat(l.filter(function (x) { return x.v == null; })).map(function (x) {
     var d = x.v == null ? null : x.v - best.v;
-    return '<div class="tile">' + badge(x.k) + '<b>' + x.k + '</b><span class="tv' + (x.alt ? ' sm' : '') + '">' + (x.alt || x.txt) + '</span>' + (d == null ? '<span class="chip">?</span>' : d >= 1 ? '<span class="chip">+ ' + num(d) + ' F</span>' : '<span class="chip ok">Pareil</span>') + '</div>';
+    return '<div class="tile">' + badge(x.k) + '<b>' + x.k + '</b><span class="tv">' + x.txt + '</span>' + (x.alt ? '<span class="tv sm">' + x.alt + '</span>' : '') + (d == null ? '<span class="chip">?</span>' : d >= 1 ? '<span class="chip">+ ' + num(d) + ' F</span>' : '<span class="chip ok">Pareil</span>') + '</div>';
   }).join('');
   if (ref) h += '<div class="tile ref"><i class="bd" style="background:#8A958F">≡</i><b>' + ref.k + '</b><span class="tv">' + ref.txt + '</span><span class="chip mute">' + ref.sub + '</span></div>';
   return h + '</div>';
@@ -97,7 +98,7 @@ function payer(a) {
 }
 function envoyer(a) {
   var tva = 1 + C.piTva / 100, gratuit = a <= PI_GRATUIT;
-  var l = Object.keys(C.pi).map(function (k) { var t = C.pi[k], f = gratuit || t === 0 ? 0 : t == null ? null : a * t / 100 * tva; return { k: k, v: f, txt: f === 0 ? 'Gratuit' : f == null ? 'À relever' : '+ ' + num(f) + ' F', sub: f === 0 ? 'Virement PI-SPI' : 'PI-SPI · débité ' + num(a + f) + ' F', alt: f ? String(t).replace('.', ',') + ' % + TVA<br>débité ' + num(a + f) + ' F' : null }; });
+  var l = Object.keys(C.pi).map(function (k) { var t = C.pi[k], f = gratuit || t === 0 ? 0 : t == null ? null : a * t / 100 * tva; return { k: k, v: f, txt: f == null ? 'À relever' : num(a + f) + ' F', sub: f === 0 ? 'Débité, sans frais' : f == null ? '' : 'Débité, dont ' + num(f) + ' F de frais', alt: f === 0 ? 'Débité, sans frais' : f == null ? 'au plus ' + String(PI_MAX).replace('.', ',') + ' % + TVA' : 'Débité, dont ' + num(f) + ' F de frais<br>(' + String(t).replace('.', ',') + ' % + TVA)', vide: gratuit ? 'gratuit jusqu\'à 8 000 F par jour' : '' }; });
   var h = '<div class="st">Virement PI-SPI</div>' + tuiles(l);
   if (!gratuit && C.pi.Djamo === 0) h += '<div class="tip">Astuce : vire d\'abord d\'EcoBank vers Djamo, c\'est gratuit aussi.</div>';
   var w = a / (1 - C.wave / 100);
