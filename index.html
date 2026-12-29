@@ -40,6 +40,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}h1
 .hv{font-size:24px;font-weight:800;color:var(--green);white-space:nowrap}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.grid.sq{grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}.grid.sq .tile{min-width:0;overflow-wrap:anywhere;justify-content:space-between;padding:10px;border-radius:18px}.grid.sq .tile b{font-size:14px}.grid.sq .tv{font-size:16px}.grid.sq .tv.sm{font-size:11px}.grid.sq .chip{font-size:11px;padding:3px 8px}.tile.win{border:2px solid var(--green);background:var(--soft)}.tile.win .tv{color:var(--green)}
+.ver{text-align:center;font-size:12px;color:var(--sub);margin:0}
 .tile .bd{margin:0 0 4px}.tile b{font-size:15px}.tv{font-size:17px;font-weight:800}.tv.sm{font-size:13px;font-weight:600;color:var(--sub);line-height:1.35}.tile.ref{background:transparent;border-style:dashed}
 .tile.wide{display:grid;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px}.tile.wide .bd{grid-row:span 2;margin:0}.tile.wide .tv{font-size:13px;font-weight:600;color:var(--sub);grid-column:2}.tile.wide .chip{grid-row:1/span 2;grid-column:3}
 .chip{font-size:13px;font-weight:800;color:var(--warn);background:#FDF1E4;border-radius:99px;padding:4px 10px}.chip.ok{color:var(--green);background:var(--soft)}.chip.mute{color:var(--sub);background:var(--bg)}
@@ -52,6 +54,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}h1
 <main id="app"></main>
 <script>
 // Les taux et frais ci-dessous sont les seules données : aucune donnée personnelle, aucun code.
+var VERSION_APP = 'v1.5 · 29/12/2026';
 var BOUSSOLE = 'https://script.google.com/macros/s/AKfycbyDDZXm2MfnxoaXAbPL9T9P_hf1oYyWUZTBkrQZX-X4nuu_mazRAOzJyszEd00bSyC8Ig/exec';
 var DEFAUT = {
   date: '2026-12-29',
@@ -84,17 +87,18 @@ function save() { try { localStorage.setItem('taux', JSON.stringify(C)); } catch
 // Présentation en bulles : le moins cher en grand, les autres en tuiles avec leur écart.
 function tuiles(l, ref) {
   var ok = l.filter(function (x) { return x.v != null; }).sort(function (x, y) { return x.v - y.v; }), best = ok[0];
-  if (ok.length > 1 && ok[ok.length - 1].v - best.v < 1) return '<div class="tip" style="margin:0 0 10px">Même coût partout' + (best.vide ? ' : ' + best.vide : '') + '</div><div class="grid" style="margin:0">' + l.map(function (x) { return '<div class="tile">' + badge(x.k) + '<b>' + x.k + '</b><span class="tv">' + x.txt + '</span>' + (x.alt ? '<span class="tv sm">' + x.alt + '</span>' : '') + '<span class="chip ok">Pareil</span></div>'; }).join('') + '</div>';
-  var h = '<div class="hero2">' + badge(best.k) + '<div class="hn"><small>Le moins cher</small><b>' + best.k + '</b>' + (best.sub ? '<span>' + best.sub + '</span>' : '') + '</div><div class="hv">' + best.txt + '</div></div><div class="grid">';
-  h += ok.slice(1).concat(l.filter(function (x) { return x.v == null; })).map(function (x) {
-    var d = x.v == null ? null : x.v - best.v;
-    return '<div class="tile">' + badge(x.k) + '<b>' + x.k + '</b><span class="tv">' + x.txt + '</span>' + (x.alt ? '<span class="tv sm">' + x.alt + '</span>' : '') + (d == null ? '<span class="chip">?</span>' : d >= 1 ? '<span class="chip">+ ' + num(d) + ' F</span>' : '<span class="chip ok">Pareil</span>') + '</div>';
-  }).join('');
-  if (ref) h += '<div class="tile ref"><i class="bd" style="background:#8A958F">≡</i><b>' + ref.k + '</b><span class="tv">' + ref.txt + '</span><span class="chip mute">' + ref.sub + '</span></div>';
-  return h + '</div>';
+  var egal = ok.length > 1 && ok[ok.length - 1].v - best.v < 1;
+  var h = egal ? '<div class="tip" style="margin:0 0 10px">Même coût partout' + (best.vide ? ' : ' + best.vide : '') + '</div>' : '';
+  h += '<div class="grid sq" style="--n:' + (l.length === 3 ? 3 : 2) + '">' + ok.concat(l.filter(function (x) { return x.v == null; })).map(function (x) {
+    var d = x.v == null ? null : x.v - best.v, top = !egal && x === best;
+    return '<div class="tile' + (top ? ' win' : '') + '">' + badge(x.k) + '<b>' + x.k + '</b><span class="tv">' + x.txt + '</span>' + (x.alt ? '<span class="tv sm">' + x.alt + '</span>' : '') +
+      (top ? '<span class="chip ok">Le moins cher</span>' : d == null ? '<span class="chip">?</span>' : d >= 1 ? '<span class="chip">+ ' + num(d) + ' F</span>' : '<span class="chip ok">Pareil</span>') + '</div>';
+  }).join('') + '</div>';
+  if (ref) h += '<p class="note" style="text-align:center;padding-top:10px">' + ref.k + ' : <b>' + ref.txt + '</b> (' + ref.sub.toLowerCase() + ')</p>';
+  return h;
 }
 function payer(a) {
-  var l = Object.keys(C.cartes).map(function (k) { var t = C.cartes[k][S.cur]; return { k: k, v: a * t, txt: num(a * t) + ' F', sub: '1 ' + S.cur + ' = ' + String(t).replace('.', ',') + ' F' }; });
+  var l = Object.keys(C.cartes).map(function (k) { var t = C.cartes[k][S.cur]; return { k: k, v: a * t, txt: num(a * t) + ' F', alt: '1 ' + (S.cur === 'EUR' ? '€' : '$') + ' = ' + String(t).replace('.', ',') + ' F' }; });
   return tuiles(l, S.cur === 'EUR' ? { k: 'Taux officiel', txt: num(a * OFFICIEL_EUR) + ' F', sub: 'Parité fixe' } : null);
 }
 function envoyer(a) {
@@ -130,7 +134,8 @@ function render() {
     '<section id="res" class="res">' + res(parse(S.amt)) + '</section>' +
     (S.tab === 'payer' ? '<p class="note">Paie dans la devise du marchand (euro ou dollar), pas en francs CFA, pour éviter des frais en plus.</p>' : '') +
     '<section class="card">' + (S.edit ? editeur() : '<p class="note">Taux relevés dans les applis le ' + dfr(C.date) + '. Ils changent : mets-les à jour quand tu les revois.</p><button class="lnk" data-a="edit">Modifier les taux</button>') + '</section>' +
-    '<a class="go' + (S.online ? '' : ' dis') + '" href="' + BOUSSOLE + '">' + (S.online ? 'Ouvrir ma Boussole' : 'Boussole indisponible hors ligne') + '</a>';
+    '<a class="go' + (S.online ? '' : ' dis') + '" href="' + BOUSSOLE + '">' + (S.online ? 'Ouvrir ma Boussole' : 'Boussole indisponible hors ligne') + '</a>' +
+    '<p class="ver">Convertisseur ' + VERSION_APP + '</p>';
 }
 function maj() { var a = parse(S.amt); document.getElementById('res').innerHTML = res(a); document.getElementById('eq').innerHTML = equiv(a); memo(); }
 document.addEventListener('click', function (e) {
