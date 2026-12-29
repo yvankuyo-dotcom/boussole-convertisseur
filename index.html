@@ -48,13 +48,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}h1
 .rap{font-size:15px;color:var(--sub);padding:0 4px 10px}.rap b{color:var(--ink);font-size:20px}
 .tip{font-size:14px;font-weight:700;color:var(--green);background:var(--soft);border-radius:14px;padding:10px 12px;margin-top:10px}
 .ed{display:grid;grid-template-columns:1fr 92px;gap:8px 10px;align-items:center}.ed input{border:2px solid var(--line);border-radius:10px;padding:8px;font:inherit;font-weight:700;color:var(--ink);background:transparent;text-align:right}
-</style>
+.vir{display:block;width:100%;margin:14px 0 0;text-align:center}</style>
 </head>
 <body>
 <main id="app"></main>
 <script>
 // Les taux et frais ci-dessous sont les seules données : aucune donnée personnelle, aucun code.
-var VERSION_APP = 'v1.5 · 29/12/2026';
+var VERSION_APP = 'v1.6 · 29/12/2026';
 var BOUSSOLE = 'https://script.google.com/macros/s/AKfycbyDDZXm2MfnxoaXAbPL9T9P_hf1oYyWUZTBkrQZX-X4nuu_mazRAOzJyszEd00bSyC8Ig/exec';
 var DEFAUT = {
   date: '2026-12-29',
@@ -85,14 +85,14 @@ function equiv(a) {
 function save() { try { localStorage.setItem('taux', JSON.stringify(C)); } catch (e) {} }
 
 // Présentation en bulles : le moins cher en grand, les autres en tuiles avec leur écart.
-function tuiles(l, ref) {
-  var ok = l.filter(function (x) { return x.v != null; }).sort(function (x, y) { return x.v - y.v; }), best = ok[0];
-  var egal = ok.length > 1 && ok[ok.length - 1].v - best.v < 1;
+function tuiles(l, ref, o) {
+  o = o || {}; var ok = l.filter(function (x) { return x.v != null; }).sort(function (x, y) { return o.inv ? y.v - x.v : x.v - y.v; }), best = ok[0];
+  var egal = ok.length > 1 && Math.abs(ok[ok.length - 1].v - best.v) < (o.inv ? 0.01 : 1);
   var h = egal ? '<div class="tip" style="margin:0 0 10px">Même coût partout' + (best.vide ? ' : ' + best.vide : '') + '</div>' : '';
   h += '<div class="grid sq" style="--n:' + (l.length === 3 ? 3 : 2) + '">' + ok.concat(l.filter(function (x) { return x.v == null; })).map(function (x) {
-    var d = x.v == null ? null : x.v - best.v, top = !egal && x === best;
+    var d = x.v == null ? null : Math.abs(x.v - best.v), top = !egal && x === best;
     return '<div class="tile' + (top ? ' win' : '') + '">' + badge(x.k) + '<b>' + x.k + '</b><span class="tv">' + x.txt + '</span>' + (x.alt ? '<span class="tv sm">' + x.alt + '</span>' : '') +
-      (top ? '<span class="chip ok">Le moins cher</span>' : d == null ? '<span class="chip">?</span>' : d >= 1 ? '<span class="chip">+ ' + num(d) + ' F</span>' : '<span class="chip ok">Pareil</span>') + '</div>';
+      (top ? '<span class="chip ok">' + (o.inv ? 'Le plus avantageux' : 'Le moins cher') + '</span>' : d == null ? '<span class="chip">?</span>' : o.inv && d >= 0.01 ? '<span class="chip">− ' + dev(d) + ' €</span>' : d >= 1 ? '<span class="chip">+ ' + num(d) + ' F</span>' : '<span class="chip ok">Pareil</span>') + '</div>';
   }).join('') + '</div>';
   if (ref) h += '<p class="note" style="text-align:center;padding-top:10px">' + ref.k + ' : <b>' + ref.txt + '</b> (' + ref.sub.toLowerCase() + ')</p>';
   return h;
@@ -101,10 +101,17 @@ function payer(a) {
   var l = Object.keys(C.cartes).map(function (k) { var t = C.cartes[k][S.cur]; return { k: k, v: a * t, txt: num(a * t) + ' F', alt: '1 ' + (S.cur === 'EUR' ? '€' : '$') + ' = ' + String(t).replace('.', ',') + ' F' }; });
   return tuiles(l, S.cur === 'EUR' ? { k: 'Taux officiel', txt: num(a * OFFICIEL_EUR) + ' F', sub: 'Parité fixe' } : null);
 }
+function dev(n) { return n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+function convertir(a) {
+  var l = Object.keys(C.cartes).map(function (k) { var e = a / C.cartes[k].EUR, u = a / C.cartes[k].USD; return { k: k, v: e, txt: dev(e) + ' €', alt: dev(u) + ' $' }; });
+  return '<div class="st">Converti avec chaque carte</div>' + tuiles(l, { k: 'Taux officiel', txt: dev(a / OFFICIEL_EUR) + ' €', sub: 'Parité fixe' }, { inv: true });
+}
 function envoyer(a) {
   var tva = 1 + C.piTva / 100, gratuit = a <= PI_GRATUIT;
   var l = Object.keys(C.pi).map(function (k) { var t = C.pi[k], f = gratuit || t === 0 ? 0 : t == null ? null : a * t / 100 * tva; return { k: k, v: f, txt: f == null ? 'À relever' : num(a + f) + ' F', sub: f === 0 ? 'Débité, sans frais' : f == null ? '' : 'Débité, dont ' + num(f) + ' F de frais', alt: f === 0 ? 'sans frais' : f == null ? 'au plus ' + String(PI_MAX).replace('.', ',') + ' % + TVA' : 'dont ' + num(f) + ' F de frais', vide: gratuit ? 'gratuit jusqu\'à 8 000 F par jour' : '' }; });
-  var h = '<div class="st">Virement PI-SPI</div>' + tuiles(l);
+  var h = convertir(a);
+  if (!S.vir) return h + '<button class="lnk vir" data-a="vir">Coût pour envoyer ' + num(a) + ' F à quelqu\'un ›</button>';
+  h += '<div class="st">Envoyer ' + num(a) + ' F par virement PI-SPI <button class="lnk" data-a="vir" style="float:right">Masquer</button></div>' + tuiles(l);
   if (!gratuit && C.pi.Djamo === 0) h += '<div class="tip">Astuce : vire d\'abord d\'EcoBank vers Djamo, c\'est gratuit aussi.</div>';
   var w = a / (1 - C.wave / 100);
   h += '<div class="st">Si l\'argent est retiré chez Wave</div><div class="tile wide">' + badge('Wave') + '<b>Envoie ' + num(w) + ' F</b><span class="tv">pour qu\'il reste ' + num(a) + ' F en main</span><span class="chip">+ ' + num(w - a) + ' F</span></div>';
@@ -117,13 +124,13 @@ function editeur() {
   Object.keys(C.pi).forEach(function (k) { h += '<label for="p-' + k + '">PI-SPI ' + k + ' (% HT)</label><input id="p-' + k + '" inputmode="decimal" placeholder="?" data-p="' + k + '" value="' + (C.pi[k] == null ? '' : String(C.pi[k]).replace('.', ',')) + '">'; });
   return h + '</div><button class="go" style="border:0;font:inherit;font-weight:800" data-a="ok">Enregistrer les taux</button>';
 }
-function rappel(a) { return '<div class="rap">' + (S.tab === 'payer' ? 'Pour payer <b>' + String(S.amt) + ' ' + (S.cur === 'EUR' ? '€' : '$') + '</b>' : 'Pour envoyer <b>' + num(a) + ' F</b>') + '</div>'; }
+function rappel(a) { return '<div class="rap">' + (S.tab === 'payer' ? 'Pour payer <b>' + String(S.amt) + ' ' + (S.cur === 'EUR' ? '€' : '$') + '</b>' : 'Pour <b>' + num(a) + ' F</b>') + '</div>'; }
 function res(a) {
-  if (!a) return '<p class="hint">' + (S.tab === 'payer' ? 'Tape un prix en ' + (S.cur === 'EUR' ? 'euros' : 'dollars') + ' : les trois cartes se comparent en direct.' : 'Tape un montant : chaque moyen d\'envoi s\'affiche en direct.') + '</p>';
+  if (!a) return '<p class="hint">' + (S.tab === 'payer' ? 'Tape un prix en ' + (S.cur === 'EUR' ? 'euros' : 'dollars') + ' : les trois cartes se comparent en direct.' : 'Tape un montant en francs CFA : tu vois combien ça fait en € et en $ avec chaque carte, et ce que coûte un virement.') + '</p>';
   return rappel(a) + (S.tab === 'payer' ? payer(a) : envoyer(a));
 }
 function render() {
-  var cs = ['EUR', 'USD', 'XOF'], ix = cs.indexOf(S.cur), lab = { XOF: 'Envoi F', EUR: 'Euro', USD: 'Dollar' }, sym = { XOF: 'F', EUR: '€', USD: '$' };
+  var cs = ['EUR', 'USD', 'XOF'], ix = cs.indexOf(S.cur), lab = { XOF: 'CFA', EUR: 'Euro', USD: 'Dollar' }, sym = { XOF: 'F', EUR: '€', USD: '$' };
   document.getElementById('app').innerHTML =
     '<header><h1>Convertisseur</h1><span class="pill' + (S.online ? '' : ' off') + '">' + (S.online ? 'En ligne' : 'Hors ligne') + '</span></header>' +
     '<div class="top"><div class="segc" role="tablist"><i class="knob" style="transform:translateX(' + ix * 100 + '%)"></i>' +
@@ -141,7 +148,7 @@ function maj() { var a = parse(S.amt); document.getElementById('res').innerHTML 
 document.addEventListener('click', function (e) {
   var el = e.target.closest('[data-a]'); if (!el) return; var a = el.getAttribute('data-a'), v = el.getAttribute('data-v');
   if (a === 'cur') { if (v === S.cur) return; S.cur = v; S.tab = v === 'XOF' ? 'envoyer' : 'payer'; S.amt = ''; memo(); }
-  else if (a === 'qk') { S.amt = fmt(v); memo(); } else if (a === 'edit') S.edit = true;
+  else if (a === 'qk') { S.amt = fmt(v); memo(); } else if (a === 'edit') S.edit = true; else if (a === 'vir') S.vir = !S.vir;
   else if (a === 'ok') {
     document.querySelectorAll('.ed input').forEach(function (i) { var n = parse(i.value); if (i.dataset.p && i.value.trim() === '0') { C.pi[i.dataset.p] = 0; return; } if (!(n > 0)) return; if (i.dataset.k) C.cartes[i.dataset.k][i.dataset.c] = n; else if (i.dataset.p) C.pi[i.dataset.p] = n; else C[i.dataset.f] = n; });
     var t = new Date(); C.date = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2); save(); S.edit = false;
