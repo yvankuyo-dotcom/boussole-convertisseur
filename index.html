@@ -64,14 +64,14 @@ var OFFICIEL_EUR = 655.957, USD_MARCHE = 613.792, USD_DATE = '2026-12-18', PI_MA
 var MARQUE = { 'EcoBank': ['E', '#00557F'], 'Wave': ['W', '#1DC8F2'], 'Orange Money': ['O', '#FF7900'], 'Djamo': ['D', '#2B2B2B'] };
 function badge(k) { var b = MARQUE[k] || ['?', '#888']; return '<i class="bd" style="background:' + b[1] + '">' + b[0] + '</i>'; }
 var C; try { C = JSON.parse(localStorage.getItem('taux')) || DEFAUT; if (!C.pi || C.pi.Djamo == null) C = DEFAUT; } catch (e) { C = DEFAUT; }
-var MEM = {}; try { MEM = JSON.parse(localStorage.getItem('dernier')) || {}; } catch (e) {}
-var S = { tab: MEM.cur && MEM.cur !== 'XOF' ? 'payer' : 'envoyer', cur: MEM.cur || 'XOF', amt: MEM.amt || '', edit: false, online: navigator.onLine };
+var MEM = {}; try { MEM = JSON.parse(localStorage.getItem('dernier2')) || {}; } catch (e) {}
+var S = { tab: MEM.cur === 'XOF' ? 'envoyer' : 'payer', cur: MEM.cur || 'EUR', amt: MEM.amt || '', edit: false, online: navigator.onLine };
 
 function num(n) { return Math.round(n).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' '); }
 function parse(v) { return Number(String(v).replace(/\s/g, '').replace(',', '.')) || 0; }
 function fmt(v) { var p = String(v).replace(/[^\d,]/g, '').split(','); return p[0].replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + (p.length > 1 ? ',' + p[1].slice(0, 2) : ''); }
 function dfr(iso) { var d = iso.split('-'); return d[2] + '/' + d[1] + '/' + d[0]; }
-function memo() { try { localStorage.setItem('dernier', JSON.stringify({ cur: S.cur, amt: S.amt })); } catch (e) {} }
+function memo() { try { localStorage.setItem('dernier2', JSON.stringify({ cur: S.cur, amt: S.amt })); } catch (e) {} }
 var RAPIDES = { XOF: [10000, 50000, 100000, 300000], EUR: [20, 50, 100, 500], USD: [20, 50, 100, 500] };
 function equiv(a) {
   if (!a) return '&nbsp;';
@@ -119,7 +119,7 @@ function res(a) {
   return rappel(a) + (S.tab === 'payer' ? payer(a) : envoyer(a));
 }
 function render() {
-  var cs = ['XOF', 'EUR', 'USD'], ix = cs.indexOf(S.cur), lab = { XOF: 'F CFA', EUR: 'Euro', USD: 'Dollar' }, sym = { XOF: 'F', EUR: '€', USD: '$' };
+  var cs = ['EUR', 'USD', 'XOF'], ix = cs.indexOf(S.cur), lab = { XOF: 'Envoi F', EUR: 'Euro', USD: 'Dollar' }, sym = { XOF: 'F', EUR: '€', USD: '$' };
   document.getElementById('app').innerHTML =
     '<header><h1>Convertisseur</h1><span class="pill' + (S.online ? '' : ' off') + '">' + (S.online ? 'En ligne' : 'Hors ligne') + '</span></header>' +
     '<div class="top"><div class="segc" role="tablist"><i class="knob" style="transform:translateX(' + ix * 100 + '%)"></i>' +
